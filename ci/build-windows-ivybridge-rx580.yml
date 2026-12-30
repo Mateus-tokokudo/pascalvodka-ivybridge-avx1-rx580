@@ -1,0 +1,37 @@
+name: build-windows-ivybridge-rx580
+
+# Este repo e um overlay (sem codigo da camada PascalVODKA): nao ha binario
+# para compilar. O workflow valida os scripts/perfil e empacota o overlay
+# como artifact. Para rodar, este arquivo precisa estar em
+# .github/workflows/ (em ci/ ele nao roda).
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  validate-and-package:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Testes do preflight
+        run: python -m unittest discover -s rx580-ivybridge/tests -v
+      - name: Validar JSON do perfil
+        run: python -c "import json; json.load(open('rx580-ivybridge/profiles/rx580-2048sp-ivybridge.json')); print('perfil ok')"
+      - name: Empacotar overlay
+        shell: pwsh
+        run: |
+          $pkg = "pascalvodka-ivybridge-avx1-rx580-overlay"
+          New-Item -ItemType Directory -Force $pkg | Out-Null
+          Copy-Item -Recurse config, docs, overlay, patches, tools, rx580-ivybridge $pkg
+          Copy-Item README.md, CREDITS.md, LICENSE $pkg
+          Compress-Archive -Path $pkg -DestinationPath "$pkg.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pascalvodka-ivybridge-avx1-rx580-overlay
+          path: pascalvodka-ivybridge-avx1-rx580-overlay.zip
+          retention-days: 30
